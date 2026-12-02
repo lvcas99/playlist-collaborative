@@ -2,16 +2,63 @@ from flask import Flask, jsonify, request
 from flask_cors import CORS
 import random
 import string
+import sqlite3
 
 app = Flask(__name__)
 CORS(app)
 
-parties = []
+DATABASE = "playlist.db"
+
+
+def get_db():
+    conn = sqlite3.connect(DATABASE)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db():
+    conn = get_db()
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS parties (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            date TEXT NOT NULL,
+            code TEXT NOT NULL UNIQUE
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS songs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            party_code TEXT NOT NULL,
+            title TEXT NOT NULL,
+            artist TEXT NOT NULL,
+            votes INTEGER NOT NULL DEFAULT 0
+        )
+    """)
+    conn.commit()
+    conn.close()
 
 
 def generate_code():
     characters = string.ascii_uppercase + string.digits
-    return ''.join(random.choices(characters, k=6))
+    conn = get_db()
+    while True:
+        code = ''.join(random.choices(characters, k=6))
+        exists = conn.execute(
+            "SELECT 1 FROM parties WHERE code = ?", (code,)
+        ).fetchone()
+        if exists is None:
+            conn.close()
+            return code
+
+
+def find_party(code):
+    conn = get_db()
+    party = conn.execute(
+        "SELECT * FROM parties WHERE code = ?", (code,)
+    ).fetchone()
+    conn.close()
+    return party
 
 
 @app.route("/")
@@ -22,87 +69,111 @@ def home():
 @app.route("/parties", methods=["POST"])
 def create_party():
     data = request.get_json()
+    if not data or "name" not in data or "date" not in data:
+        return jsonify({"error": "name and date are required"}), 400
+
+    code = generate_code()
+
+    conn = get_db()
+    cursor = conn.execute(
+        "INSERT INTO parties (name, date, code) VALUES (?, ?, ?)",
+        (data["name"], data["date"], code)
+    )
+    conn.commit()
+    party_id = cursor.lastrowid
+    conn.close()
 
     party = {
-        "id": len(parties) + 1,
+        "id": party_id,
         "name": data["name"],
         "date": data["date"],
-        "code": generate_code()
+        "code": code
     }
-
-    parties.append(party)
-
     return jsonify(party), 201
 
 
 @app.route("/parties", methods=["GET"])
 def get_parties():
-    return jsonify(parties)
+    conn = get_db()
+    rows = conn.execute("SELECT * FROM parties").fetchall()
+    conn.close()
+    return jsonify([dict(row) for row in rows])
 
 
 @app.route("/parties/<code>", methods=["GET"])
 def get_party(code):
-    for party in parties:
-        if party["code"] == code:
-            return jsonify(party)
-
-    return jsonify({"error": "Party not found"}), 404
-
-songs = []
-
-
-def find_party(code):
-    for party in parties:
-        if party["code"] == code:
-            return party
-    return None
+    party = find_party(code)
+    if party is None:
+        return jsonify({"error": "Party not found"}), 404
+    return jsonify(dict(party))
 
 
 @app.route("/parties/<code>/songs", methods=["POST"])
 def add_song(code):
-    party = find_party(code)
-    if party is None:
+    if find_party(code) is None:
         return jsonify({"error": "Party not found"}), 404
 
     data = request.get_json()
     if not data or "title" not in data or "artist" not in data:
         return jsonify({"error": "title and artist are required"}), 400
 
+    conn = get_db()
+    cursor = conn.execute(
+        "INSERT INTO songs (party_code, title, artist) VALUES (?, ?, ?)",
+        (code, data["title"], data["artist"])
+    )
+    conn.commit()
+    song_id = cursor.lastrowid
+    conn.close()
+
     song = {
-        "id": len(songs) + 1,
+        "id": song_id,
         "party_code": code,
         "title": data["title"],
         "artist": data["artist"],
         "votes": 0
     }
-
-    songs.append(song)
-
     return jsonify(song), 201
 
 
 @app.route("/parties/<code>/songs", methods=["GET"])
 def get_songs(code):
-    party = find_party(code)
-    if party is None:
+    if find_party(code) is None:
         return jsonify({"error": "Party not found"}), 404
 
-    party_songs = [s for s in songs if s["party_code"] == code]
-    party_songs.sort(key=lambda s: s["votes"], reverse=True)
-    return jsonify(party_songs)
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT * FROM songs WHERE party_code = ? ORDER BY votes DESC, id ASC",
+        (code,)
+    ).fetchall()
+    conn.close()
+    return jsonify([dict(row) for row in rows])
+
 
 @app.route("/parties/<code>/songs/<int:song_id>/vote", methods=["POST"])
 def vote_song(code, song_id):
-    party = find_party(code)
-    if party is None:
+    if find_party(code) is None:
         return jsonify({"error": "Party not found"}), 404
 
-    for song in songs:
-        if song["id"] == song_id and song["party_code"] == code:
-            song["votes"] += 1
-            return jsonify(song)
+    conn = get_db()
+    cursor = conn.execute(
+        "UPDATE songs SET votes = votes + 1 WHERE id = ? AND party_code = ?",
+        (song_id, code)
+    )
+    conn.commit()
 
-    return jsonify({"error": "Song not found"}), 404
+    if cursor.rowcount == 0:
+        conn.close()
+        return jsonify({"error": "Song not found"}), 404
+
+    song = conn.execute(
+        "SELECT * FROM songs WHERE id = ?", (song_id,)
+    ).fetchone()
+    conn.close()
+    return jsonify(dict(song))
+
+
+init_db()
 
 if __name__ == "__main__":
     app.run(debug=True)
