@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Lecteur</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,500;1,300&family=Jost:wght@300;400&display=swap" rel="stylesheet">
+    <style>
+        :root { --beige: #f4eee3; --vert: #4a6350; --vert-clair: #8a9e86; --texte: #3a3a33; }
+        body { margin: 0; background: var(--beige); color: var(--texte); font-family: "Jost", sans-serif; font-weight: 300; text-align: center; }
+        main { max-width: 480px; margin: 0 auto; padding: 56px 24px; }
+        h1 { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 500; font-size: 38px; color: var(--vert); margin: 0 0 8px; }
+        .sub { font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-size: 20px; color: var(--vert-clair); margin-bottom: 40px; }
+        #titre { font-family: "Cormorant Garamond", Georgia, serif; font-size: 32px; font-weight: 500; }
+        #artiste { color: var(--vert-clair); letter-spacing: 2px; margin-bottom: 32px; }
+        button { background: var(--vert); color: var(--beige); border: 0; padding: 15px 32px; font-family: "Jost", sans-serif; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; cursor: pointer; }
+    </style>
+</head>
+<body>
+<main>
+    <h1>Lecteur</h1>
+    <div class="sub">Soirée {{ code }}</div>
+
+    <div id="titre">—</div>
+    <div id="artiste"></div>
+
+    <button id="btn-lecture">Lecture</button>
+    <audio id="audio" controls style="display:block; margin: 32px auto 0; width: 100%;"></audio>
+</main>
+
+<script>
+    const CODE = "{{ code }}";
+    const audio = document.getElementById("audio");
+
+    async function jouerPremier() {
+        const res = await fetch("/parties/" + CODE + "/songs");
+        const songs = await res.json();
+        const morceau = songs.find(s => s.file);
+
+        if (!morceau) {
+            document.getElementById("titre").textContent = "Aucun morceau avec fichier";
+            return;
+        }
+
+        document.getElementById("titre").textContent = morceau.title;
+        document.getElementById("artiste").textContent = morceau.artist;
+        audio.src = "/music/" + encodeURIComponent(morceau.file);
+        audio.play();
+    }
+
+    document.getElementById("btn-lecture").addEventListener("click", jouerPremier);
+</script>
+</body>
+</html>

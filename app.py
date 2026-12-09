@@ -130,10 +130,16 @@ def add_song(code):
             return jsonify({"error": "File not found in library"}), 400
 
     conn = get_db()
-    cursor = conn.execute(
-        "INSERT INTO songs (party_code, title, artist, file) VALUES (?, ?, ?, ?)",
-        (code, data["title"], data["artist"], filename)
-    )
+    if filename is not None:
+        existing = conn.execute(
+            "SELECT 1 FROM songs WHERE party_code = ? AND file = ?",
+            (code, filename)
+        ).fetchone()
+        if existing:
+            conn.close()
+            return jsonify({"error": "Song already in playlist"}), 409
+        conn.close()
+
     conn.commit()
     song_id = cursor.lastrowid
     conn.close()
@@ -225,6 +231,10 @@ def get_library():
 @app.route("/music/<path:filename>")
 def serve_music(filename):
     return send_from_directory(MUSIC_FOLDER, filename)
+
+@app.route("/player/<code>")
+def player(code):
+    return render_template("player.html", code=code)
 
 init_db()
 
