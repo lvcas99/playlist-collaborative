@@ -1,8 +1,11 @@
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, send_file
 from flask_cors import CORS
 import random
 import string
 import sqlite3
+import io
+import qrcode
+
 
 app = Flask(__name__)
 CORS(app)
@@ -172,6 +175,20 @@ def vote_song(code, song_id):
     conn.close()
     return jsonify(dict(song))
 
+@app.route("/parties/<code>/qrcode", methods=["GET"])
+def get_qrcode(code):
+    if find_party(code) is None:
+        return jsonify({"error": "Party not found"}), 404
+
+    # L'URL que les invités ouvriront en scannant le QR code
+    join_url = request.host_url + "join/" + code
+
+    img = qrcode.make(join_url)
+    buffer = io.BytesIO()
+    img.save(buffer, format="PNG")
+    buffer.seek(0)
+
+    return send_file(buffer, mimetype="image/png")
 
 init_db()
 
