@@ -172,6 +172,12 @@
 <script>
     const CODE = "{{ code }}";
 
+        let VOTER_ID = localStorage.getItem("voter_id");
+    if (!VOTER_ID) {
+        VOTER_ID = Math.random().toString(36).slice(2) + Date.now().toString(36);
+        localStorage.setItem("voter_id", VOTER_ID);
+    }
+
     async function loadParty() {
         const res = await fetch("/parties/" + CODE);
         if (!res.ok) {
@@ -225,8 +231,12 @@
         });
     }
 
-    async function vote(id) {
-        await fetch("/parties/" + CODE + "/songs/" + id + "/vote", { method: "POST" });
+        async function vote(id) {
+            await fetch("/parties/" + CODE + "/songs/" + id + "/vote", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ voter_id: VOTER_ID })
+        });
         loadSongs();
     }
 

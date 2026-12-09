@@ -42,6 +42,15 @@ def init_db():
     columns = [row["name"] for row in conn.execute("PRAGMA table_info(songs)")]
     if "file" not in columns:
         conn.execute("ALTER TABLE songs ADD COLUMN file TEXT")
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS votes (
+            song_id INTEGER NOT NULL,
+            voter_id TEXT NOT NULL,
+            PRIMARY KEY (song_id, voter_id)
+        )
+    """)
+
     conn.commit()
     conn.close()
 
@@ -69,7 +78,7 @@ def find_party(code):
 
 @app.route("/")
 def home():
-    return "Playlist collaborative"
+    return render_template("home.html")
 
 
 @app.route("/parties", methods=["POST"])
@@ -122,7 +131,6 @@ def add_song(code):
     if not data or "title" not in data or "artist" not in data:
         return jsonify({"error": "title and artist are required"}), 400
 
-    # "file" est optionnel : présent = morceau du répertoire, absent = titre libre
     filename = data.get("file")
     if filename is not None:
         filename = os.path.basename(filename)
@@ -130,6 +138,7 @@ def add_song(code):
             return jsonify({"error": "File not found in library"}), 400
 
     conn = get_db()
+
     if filename is not None:
         existing = conn.execute(
             "SELECT 1 FROM songs WHERE party_code = ? AND file = ?",
@@ -138,8 +147,11 @@ def add_song(code):
         if existing:
             conn.close()
             return jsonify({"error": "Song already in playlist"}), 409
-        conn.close()
 
+    cursor = conn.execute(
+        "INSERT INTO songs (party_code, title, artist, file) VALUES (?, ?, ?, ?)",
+        (code, data["title"], data["artist"], filename)
+    )
     conn.commit()
     song_id = cursor.lastrowid
     conn.close()
@@ -173,22 +185,38 @@ def vote_song(code, song_id):
     if find_party(code) is None:
         return jsonify({"error": "Party not found"}), 404
 
-    conn = get_db()
-    cursor = conn.execute(
-        "UPDATE songs SET votes = votes + 1 WHERE id = ? AND party_code = ?",
-        (song_id, code)
-    )
-    conn.commit()
+    data = request.get_json(silent=True) or {}
+    voter_id = data.get("voter_id")
+    if not voter_id:
+        return jsonify({"error": "voter_id is required"}), 400
 
-    if cursor.rowcount == 0:
+    conn = get_db()
+    song = conn.execute(
+        "SELECT * FROM songs WHERE id = ? AND party_code = ?", (song_id, code)
+    ).fetchone()
+    if song is None:
         conn.close()
         return jsonify({"error": "Song not found"}), 404
 
-    song = conn.execute(
-        "SELECT * FROM songs WHERE id = ?", (song_id,)
+    already = conn.execute(
+        "SELECT 1 FROM votes WHERE song_id = ? AND voter_id = ?",
+        (song_id, voter_id)
     ).fetchone()
+
+    if already:
+        conn.execute("DELETE FROM votes WHERE song_id = ? AND voter_id = ?",
+                     (song_id, voter_id))
+        conn.execute("UPDATE songs SET votes = votes - 1 WHERE id = ?", (song_id,))
+    else:
+        conn.execute("INSERT INTO votes (song_id, voter_id) VALUES (?, ?)",
+                     (song_id, voter_id))
+        conn.execute("UPDATE songs SET votes = votes + 1 WHERE id = ?", (song_id,))
+    conn.commit()
+
+    song = conn.execute("SELECT * FROM songs WHERE id = ?", (song_id,)).fetchone()
     conn.close()
     return jsonify(dict(song))
+
 
 @app.route("/parties/<code>/qrcode", methods=["GET"])
 def get_qrcode(code):
@@ -209,9 +237,6 @@ def get_qrcode(code):
 def join_party(code):
     return render_template("party.html", code=code)
 
-    columns = [row["name"] for row in conn.execute("PRAGMA table_info(songs)")]
-    if "file" not in columns:
-        conn.execute("ALTER TABLE songs ADD COLUMN file TEXT")
 
 @app.route("/library", methods=["GET"])
 def get_library():

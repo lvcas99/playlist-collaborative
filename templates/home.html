@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Créer une soirée</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,500;1,300&family=Jost:wght@300;400&display=swap" rel="stylesheet">
+    <style>
+        :root { --beige: #f4eee3; --vert: #4a6350; --vert-clair: #8a9e86; --texte: #3a3a33; }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: var(--beige); color: var(--texte); font-family: "Jost", sans-serif; font-weight: 300; text-align: center; }
+        main { max-width: 480px; margin: 0 auto; padding: 56px 24px; }
+        .ornement { color: var(--vert-clair); font-size: 22px; letter-spacing: 12px; }
+        h1 { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 500; font-size: 42px; color: var(--vert); margin: 14px 0 8px; }
+        .sub { font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-size: 21px; margin-bottom: 32px; }
+        form { display: flex; flex-direction: column; gap: 18px; text-align: left; }
+        label { font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: var(--vert); }
+        input { width: 100%; background: transparent; border: 0; border-bottom: 1px solid var(--vert-clair); padding: 8px 0; font-family: "Cormorant Garamond", Georgia, serif; font-size: 22px; color: var(--texte); border-radius: 0; outline: none; }
+        input:focus { border-bottom-color: var(--vert); }
+        button { margin-top: 8px; background: var(--vert); color: var(--beige); border: 0; padding: 15px; font-family: "Jost", sans-serif; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; cursor: pointer; }
+        #resultat { display: none; margin-top: 8px; }
+        #resultat img { width: 220px; height: 220px; margin: 16px auto; display: block; }
+        #resultat a { color: var(--vert); }
+        .code { font-size: 12px; letter-spacing: 3px; color: var(--vert-clair); }
+    </style>
+</head>
+<body>
+<main>
+    <div class="ornement">♪ ♫ ♪</div>
+    <h1>Créer une soirée</h1>
+    <p class="sub">Les invités scannent, choisissent, votent.</p>
+
+    <form id="party-form">
+        <div>
+            <label for="name">Nom de la soirée</label>
+            <input id="name" autocomplete="off" required>
+        </div>
+        <div>
+            <label for="date">Date</label>
+            <input id="date" type="date" required>
+        </div>
+        <button type="submit">Créer</button>
+    </form>
+
+    <div id="resultat">
+        <p class="sub" id="nom-soiree"></p>
+        <img id="qr" alt="QR code de la soirée">
+        <p class="code">CODE · <span id="code"></span></p>
+        <p><a id="lien-invites" href="#">Page des invités</a></p>
+    </div>
+</main>
+
+<script>
+    document.getElementById("party-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const res = await fetch("/parties", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                name: document.getElementById("name").value,
+                date: document.getElementById("date").value
+            })
+        });
+        if (!res.ok) return;
+        const party = await res.json();
+
+        document.getElementById("party-form").style.display = "none";
+        document.getElementById("nom-soiree").textContent = party.name;
+        document.getElementById("code").textContent = party.code;
+        document.getElementById("qr").src = "/parties/" + party.code + "/qrcode";
+        document.getElementById("lien-invites").href = "/join/" + party.code;
+        document.getElementById("resultat").style.display = "block";
+    });
+</script>
+</body>
+</html>
