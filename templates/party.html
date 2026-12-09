@@ -127,6 +127,10 @@
         .vote:hover { background: var(--vert); color: var(--beige); border-color: var(--vert); }
         .vide { text-align: center; font-style: italic; color: var(--vert-clair); }
         footer { text-align: center; margin-top: 40px; font-size: 11px; letter-spacing: 3px; color: var(--vert-clair); }
+        .piste { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--beige-fonce); }
+        .piste .titre { font-size: 20px; }
+        .btn-piste { background: transparent; border: 1px solid var(--vert); color: var(--vert); padding: 6px 14px; font-family: "Jost", sans-serif; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; }
+        .btn-piste:hover { background: var(--vert); color: var(--beige); }
     </style>
 </head>
 <body>
@@ -138,6 +142,12 @@
     </header>
 
     <hr class="filet">
+        <h2>Le répertoire</h2>
+    <div id="library"></div>
+
+    <hr class="filet">
+
+    <h2>Un autre morceau ?</h2>
 
     <form id="song-form">
         <div>
@@ -234,6 +244,46 @@
         loadSongs();
     });
 
+        async function addSong(title, artist, file) {
+        await fetch("/parties/" + CODE + "/songs", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: title, artist: artist, file: file })
+        });
+        loadSongs();
+    }
+
+    async function loadLibrary() {
+        const res = await fetch("/library");
+        if (!res.ok) return;
+        const tracks = await res.json();
+        const container = document.getElementById("library");
+        container.innerHTML = "";
+
+        tracks.forEach(track => {
+            const div = document.createElement("div");
+            div.className = "piste";
+
+            const infos = document.createElement("div");
+            const titre = document.createElement("div");
+            titre.className = "titre";
+            titre.textContent = track.title;
+            const artiste = document.createElement("div");
+            artiste.className = "artiste";
+            artiste.textContent = track.artist;
+            infos.append(titre, artiste);
+
+            const btn = document.createElement("button");
+            btn.className = "btn-piste";
+            btn.textContent = "Ajouter";
+            btn.onclick = () => addSong(track.title, track.artist, track.file);
+
+            div.append(infos, btn);
+            container.appendChild(div);
+        });
+    }
+
+    loadLibrary();
     loadParty();
     loadSongs();
     setInterval(loadSongs, 5000);

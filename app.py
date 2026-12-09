@@ -1,4 +1,5 @@
-from flask import Flask, jsonify, request, send_file, render_template
+from flask import Flask, jsonify, request, send_file, render_template, send_from_directory
+import os
 from flask_cors import CORS
 import random
 import string
@@ -11,6 +12,7 @@ app = Flask(__name__)
 CORS(app)
 
 DATABASE = "playlist.db"
+MUSIC_FOLDER = "musique"
 
 
 def get_db():
@@ -110,7 +112,6 @@ def get_party(code):
         return jsonify({"error": "Party not found"}), 404
     return jsonify(dict(party))
 
-
 @app.route("/parties/<code>/songs", methods=["POST"])
 def add_song(code):
     if find_party(code) is None:
@@ -120,10 +121,17 @@ def add_song(code):
     if not data or "title" not in data or "artist" not in data:
         return jsonify({"error": "title and artist are required"}), 400
 
+    # "file" est optionnel : présent = morceau du répertoire, absent = titre libre
+    filename = data.get("file")
+    if filename is not None:
+        filename = os.path.basename(filename)
+        if not os.path.isfile(os.path.join(MUSIC_FOLDER, filename)):
+            return jsonify({"error": "File not found in library"}), 400
+
     conn = get_db()
     cursor = conn.execute(
-        "INSERT INTO songs (party_code, title, artist) VALUES (?, ?, ?)",
-        (code, data["title"], data["artist"])
+        "INSERT INTO songs (party_code, title, artist, file) VALUES (?, ?, ?, ?)",
+        (code, data["title"], data["artist"], filename)
     )
     conn.commit()
     song_id = cursor.lastrowid
@@ -134,10 +142,10 @@ def add_song(code):
         "party_code": code,
         "title": data["title"],
         "artist": data["artist"],
+        "file": filename,
         "votes": 0
     }
     return jsonify(song), 201
-
 
 @app.route("/parties/<code>/songs", methods=["GET"])
 def get_songs(code):
@@ -193,6 +201,29 @@ def get_qrcode(code):
 @app.route("/join/<code>")
 def join_party(code):
     return render_template("party.html", code=code)
+
+    columns = [row["name"] for row in conn.execute("PRAGMA table_info(songs)")]
+    if "file" not in columns:
+        conn.execute("ALTER TABLE songs ADD COLUMN file TEXT")
+
+@app.route("/library", methods=["GET"])
+def get_library():
+    tracks = []
+    if os.path.isdir(MUSIC_FOLDER):
+        for filename in sorted(os.listdir(MUSIC_FOLDER)):
+            if filename.lower().endswith(".mp3"):
+                name = filename[:-4]
+                if " - " in name:
+                    artist, title = name.split(" - ", 1)
+                else:
+                    artist, title = "", name
+                tracks.append({"file": filename, "title": title, "artist": artist})
+    return jsonify(tracks)
+
+
+@app.route("/music/<path:filename>")
+def serve_music(filename):
+    return send_from_directory(MUSIC_FOLDER, filename)
 
 init_db()
 
