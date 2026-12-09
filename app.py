@@ -20,7 +20,6 @@ def get_db():
     conn.row_factory = sqlite3.Row
     return conn
 
-
 def init_db():
     conn = get_db()
     conn.execute("""
@@ -40,9 +39,11 @@ def init_db():
             votes INTEGER NOT NULL DEFAULT 0
         )
     """)
+    columns = [row["name"] for row in conn.execute("PRAGMA table_info(songs)")]
+    if "file" not in columns:
+        conn.execute("ALTER TABLE songs ADD COLUMN file TEXT")
     conn.commit()
     conn.close()
-
 
 def generate_code():
     characters = string.ascii_uppercase + string.digits
