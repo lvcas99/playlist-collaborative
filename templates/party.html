@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Playlist de la soirée</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,500;1,300;1,400&family=Jost:wght@300;400&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --beige: #f4eee3;
+            --beige-fonce: #e8dfcf;
+            --vert: #4a6350;
+            --vert-clair: #8a9e86;
+            --texte: #3a3a33;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: var(--beige);
+            color: var(--texte);
+            font-family: "Jost", "Helvetica Neue", sans-serif;
+            font-weight: 300;
+            line-height: 1.6;
+        }
+        main { max-width: 480px; margin: 0 auto; padding: 56px 24px 64px; }
+
+        header { text-align: center; }
+        .ornement { color: var(--vert-clair); font-size: 22px; letter-spacing: 12px; }
+        h1 {
+            font-family: "Cormorant Garamond", Georgia, serif;
+            font-weight: 500;
+            font-size: 42px;
+            line-height: 1.1;
+            color: var(--vert);
+            margin: 14px 0 8px;
+        }
+        .bienvenue {
+            font-family: "Cormorant Garamond", Georgia, serif;
+            font-style: italic;
+            font-weight: 300;
+            font-size: 21px;
+            color: var(--texte);
+            margin: 0 auto;
+            max-width: 340px;
+        }
+        .filet { width: 48px; height: 1px; background: var(--vert-clair); margin: 32px auto; border: 0; }
+
+        form { display: flex; flex-direction: column; gap: 18px; }
+        label {
+            font-size: 11px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--vert);
+        }
+        input {
+            width: 100%;
+            background: transparent;
+            border: 0;
+            border-bottom: 1px solid var(--vert-clair);
+            padding: 8px 0;
+            font-family: "Cormorant Garamond", Georgia, serif;
+            font-size: 22px;
+            color: var(--texte);
+            border-radius: 0;
+            outline: none;
+        }
+        input:focus { border-bottom-color: var(--vert); }
+        .btn-ajout {
+            margin-top: 8px;
+            background: var(--vert);
+            color: var(--beige);
+            border: 0;
+            padding: 15px;
+            font-family: "Jost", sans-serif;
+            font-size: 12px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-ajout:hover { background: #3a4f3f; }
+
+        h2 {
+            font-family: "Cormorant Garamond", Georgia, serif;
+            font-weight: 300;
+            font-style: italic;
+            font-size: 26px;
+            text-align: center;
+            color: var(--vert);
+            margin: 0 0 20px;
+        }
+        .song {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 16px 0;
+            border-bottom: 1px solid var(--beige-fonce);
+        }
+        .rang {
+            font-family: "Cormorant Garamond", Georgia, serif;
+            font-size: 22px;
+            color: var(--vert-clair);
+            width: 24px;
+        }
+        .infos { flex: 1; }
+        .titre {
+            font-family: "Cormorant Garamond", Georgia, serif;
+            font-size: 22px;
+            font-weight: 500;
+            line-height: 1.2;
+        }
+        .artiste { font-size: 13px; color: var(--vert-clair); letter-spacing: 1px; }
+        .vote {
+            background: transparent;
+            border: 1px solid var(--vert-clair);
+            color: var(--vert);
+            border-radius: 999px;
+            padding: 6px 14px;
+            font-family: "Jost", sans-serif;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .vote:hover { background: var(--vert); color: var(--beige); border-color: var(--vert); }
+        .vide { text-align: center; font-style: italic; color: var(--vert-clair); }
+        footer { text-align: center; margin-top: 40px; font-size: 11px; letter-spacing: 3px; color: var(--vert-clair); }
+    </style>
+</head>
+<body>
+<main>
+    <header>
+        <div class="ornement">♪ ♫ ♪</div>
+        <h1 id="party-name">Bienvenue</h1>
+        <p class="bienvenue">Entrez la musique que vous voulez mettre,<br>et amusez-vous !</p>
+    </header>
+
+    <hr class="filet">
+
+    <form id="song-form">
+        <div>
+            <label for="title">Titre</label>
+            <input id="title" autocomplete="off" required>
+        </div>
+        <div>
+            <label for="artist">Artiste</label>
+            <input id="artist" autocomplete="off" required>
+        </div>
+        <button class="btn-ajout" type="submit">Ajouter à la playlist</button>
+    </form>
+
+    <hr class="filet">
+
+    <h2>Au programme</h2>
+    <div id="songs"></div>
+
+    <footer>CODE · {{ code }}</footer>
+</main>
+
+<script>
+    const CODE = "{{ code }}";
+
+    async function loadParty() {
+        const res = await fetch("/parties/" + CODE);
+        if (!res.ok) {
+            document.getElementById("party-name").textContent = "Soirée introuvable";
+            return;
+        }
+        const party = await res.json();
+        document.getElementById("party-name").textContent = party.name;
+    }
+
+    async function loadSongs() {
+        const res = await fetch("/parties/" + CODE + "/songs");
+        if (!res.ok) return;
+        const songs = await res.json();
+        const container = document.getElementById("songs");
+        container.innerHTML = "";
+
+        if (songs.length === 0) {
+            const vide = document.createElement("p");
+            vide.className = "vide";
+            vide.textContent = "Soyez le premier à proposer un morceau.";
+            container.appendChild(vide);
+            return;
+        }
+
+        songs.forEach((song, i) => {
+            const div = document.createElement("div");
+            div.className = "song";
+
+            const rang = document.createElement("div");
+            rang.className = "rang";
+            rang.textContent = i + 1;
+
+            const infos = document.createElement("div");
+            infos.className = "infos";
+            const titre = document.createElement("div");
+            titre.className = "titre";
+            titre.textContent = song.title;
+            const artiste = document.createElement("div");
+            artiste.className = "artiste";
+            artiste.textContent = song.artist;
+            infos.append(titre, artiste);
+
+            const btn = document.createElement("button");
+            btn.className = "vote";
+            btn.textContent = "♥ " + song.votes;
+            btn.onclick = () => vote(song.id);
+
+            div.append(rang, infos, btn);
+            container.appendChild(div);
+        });
+    }
+
+    async function vote(id) {
+        await fetch("/parties/" + CODE + "/songs/" + id + "/vote", { method: "POST" });
+        loadSongs();
+    }
+
+    document.getElementById("song-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const title = document.getElementById("title");
+        const artist = document.getElementById("artist");
+        await fetch("/parties/" + CODE + "/songs", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: title.value, artist: artist.value })
+        });
+        title.value = "";
+        artist.value = "";
+        loadSongs();
+    });
+
+    loadParty();
+    loadSongs();
+    setInterval(loadSongs, 5000);
+</script>
+</body>
+</html>

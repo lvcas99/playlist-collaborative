@@ -1,4 +1,4 @@
-from flask import Flask, jsonify, request, send_file
+from flask import Flask, jsonify, request, send_file, render_template
 from flask_cors import CORS
 import random
 import string
@@ -189,6 +189,10 @@ def get_qrcode(code):
     buffer.seek(0)
 
     return send_file(buffer, mimetype="image/png")
+
+@app.route("/join/<code>")
+def join_party(code):
+    return render_template("party.html", code=code)
 
 init_db()
 
