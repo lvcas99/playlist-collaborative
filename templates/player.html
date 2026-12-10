@@ -25,7 +25,10 @@
     <div id="artiste"></div>
 
     <button id="btn-lecture">Lecture</button>
-    <audio id="audio" controls style="display:block; margin: 32px auto 0; width: 100%;"></audio>
+        <audio id="audio" controls style="display:block; margin: 32px auto 0; width: 100%;"></audio>
+
+    <h2 style="font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-weight: 300; color: var(--vert); margin-top: 48px;">À suivre</h2>
+    <div id="a-venir"></div>
 </main>
 
 <script>
@@ -60,6 +63,29 @@
     });
 
     document.getElementById("btn-lecture").addEventListener("click", jouerSuivant);
+        
+    async function afficherAVenir() {
+        const res = await fetch("/parties/" + CODE + "/songs");
+        const songs = await res.json();
+        const container = document.getElementById("a-venir");
+        container.innerHTML = "";
+
+        const attente = songs.filter(s => s.file && !s.played && (!current || s.id !== current.id));
+        if (attente.length === 0) {
+            container.textContent = "Rien en attente.";
+            return;
+        }
+        attente.forEach(s => {
+            const div = document.createElement("div");
+            div.style.padding = "10px 0";
+            div.style.borderBottom = "1px solid #e8dfcf";
+            div.textContent = s.title + (s.artist ? " · " + s.artist : "") + "   ♥ " + s.votes;
+            container.appendChild(div);
+        });
+    }
+
+    afficherAVenir();
+    setInterval(afficherAVenir, 5000);
 </script>
 </body>
 </html>
