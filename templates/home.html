@@ -47,6 +47,7 @@
         <img id="qr" alt="QR code de la soirée">
         <p class="code">CODE · <span id="code"></span></p>
         <p><a id="lien-invites" href="#">Page des invités</a></p>
+        <p><a id="lien-lecteur" href="#">Ouvrir le lecteur</a></p>
     </div>
 </main>
 
@@ -69,6 +70,7 @@
         document.getElementById("code").textContent = party.code;
         document.getElementById("qr").src = "/parties/" + party.code + "/qrcode";
         document.getElementById("lien-invites").href = "/join/" + party.code;
+        document.getElementById("lien-lecteur").href = "/player/" + party.code;
         document.getElementById("resultat").style.display = "block";
     });
 </script>
