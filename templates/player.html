@@ -29,26 +29,37 @@
 </main>
 
 <script>
-    const CODE = "{{ code }}";
+        const CODE = "{{ code }}";
     const audio = document.getElementById("audio");
+    let current = null;
 
-    async function jouerPremier() {
+    async function jouerSuivant() {
         const res = await fetch("/parties/" + CODE + "/songs");
         const songs = await res.json();
-        const morceau = songs.find(s => s.file);
+        const morceau = songs.find(s => s.file && !s.played);
 
         if (!morceau) {
-            document.getElementById("titre").textContent = "Aucun morceau avec fichier";
+            current = null;
+            document.getElementById("titre").textContent = "Plus de morceau en attente";
+            document.getElementById("artiste").textContent = "";
             return;
         }
 
+        current = morceau;
         document.getElementById("titre").textContent = morceau.title;
         document.getElementById("artiste").textContent = morceau.artist;
         audio.src = "/music/" + encodeURIComponent(morceau.file);
         audio.play();
     }
 
-    document.getElementById("btn-lecture").addEventListener("click", jouerPremier);
+    audio.addEventListener("ended", async () => {
+        if (current) {
+            await fetch("/parties/" + CODE + "/songs/" + current.id + "/played", { method: "POST" });
+        }
+        jouerSuivant();
+    });
+
+    document.getElementById("btn-lecture").addEventListener("click", jouerSuivant);
 </script>
 </body>
 </html>

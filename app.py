@@ -43,6 +43,9 @@ def init_db():
     if "file" not in columns:
         conn.execute("ALTER TABLE songs ADD COLUMN file TEXT")
 
+    if "played" not in columns:
+        conn.execute("ALTER TABLE songs ADD COLUMN played INTEGER NOT NULL DEFAULT 0")
+
     conn.execute("""
         CREATE TABLE IF NOT EXISTS votes (
             song_id INTEGER NOT NULL,
@@ -260,6 +263,20 @@ def serve_music(filename):
 @app.route("/player/<code>")
 def player(code):
     return render_template("player.html", code=code)
+
+@app.route("/parties/<code>/songs/<int:song_id>/played", methods=["POST"])
+def mark_played(code, song_id):
+    if find_party(code) is None:
+        return jsonify({"error": "Party not found"}), 404
+
+    conn = get_db()
+    conn.execute(
+        "UPDATE songs SET played = 1 WHERE id = ? AND party_code = ?",
+        (song_id, code)
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True})
 
 init_db()
 
