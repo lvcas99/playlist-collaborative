@@ -1,4 +1,4 @@
-# NOM_DU_PROJET
+# Groove
 
 Playlist collaborative pour soirées : les invités scannent un QR code, proposent des morceaux et votent ; le morceau le plus voté est joué en premier.
 

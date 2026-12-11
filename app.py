@@ -13,8 +13,9 @@ app = Flask(__name__)
 CORS(app)
 app.secret_key = os.environ.get("SECRET_KEY", "cle-de-dev-a-changer")
 
-DATABASE = "playlist.db"
-MUSIC_FOLDER = "musique"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATABASE = os.path.join(BASE_DIR, "playlist.db")
+MUSIC_FOLDER = os.path.join(BASE_DIR, "musique")
 
 
 def get_db():
