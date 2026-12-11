@@ -6,10 +6,12 @@ import string
 import sqlite3
 import io
 import qrcode
-
+from flask import session, redirect
+from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
 CORS(app)
+app.secret_key = "mon projet pour l'oral en BTS SIO inspiré du jam de Spotify"  # Change this to a random secret key
 
 DATABASE = "playlist.db"
 MUSIC_FOLDER = "musique"
@@ -51,6 +53,14 @@ def init_db():
             song_id INTEGER NOT NULL,
             voter_id TEXT NOT NULL,
             PRIMARY KEY (song_id, voter_id)
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT NOT NULL UNIQUE,
+            password_hash TEXT NOT NULL
         )
     """)
 
@@ -277,6 +287,68 @@ def mark_played(code, song_id):
     conn.commit()
     conn.close()
     return jsonify({"ok": True})
+
+@app.route("/login")
+def login_page():
+    return render_template("auth.html")
+
+
+@app.route("/api/register", methods=["POST"])
+def register():
+    data = request.get_json(silent=True) or {}
+    username = (data.get("username") or "").strip()
+    password = data.get("password") or ""
+
+    if len(username) < 3 or len(password) < 6:
+        return jsonify({"error": "Identifiant (3 caractères min.) et mot de passe (6 min.) requis"}), 400
+
+    conn = get_db()
+    try:
+        conn.execute(
+            "INSERT INTO users (username, password_hash) VALUES (?, ?)",
+            (username, generate_password_hash(password))
+        )
+        conn.commit()
+    except sqlite3.IntegrityError:
+        conn.close()
+        return jsonify({"error": "Cet identifiant existe déjà"}), 409
+    user = conn.execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone()
+    conn.close()
+
+    session["user_id"] = user["id"]
+    session["username"] = username
+    return jsonify({"username": username}), 201
+
+
+@app.route("/api/login", methods=["POST"])
+def login():
+    data = request.get_json(silent=True) or {}
+    username = (data.get("username") or "").strip()
+    password = data.get("password") or ""
+
+    conn = get_db()
+    user = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+    conn.close()
+
+    if user is None or not check_password_hash(user["password_hash"], password):
+        return jsonify({"error": "Identifiant ou mot de passe incorrect"}), 401
+
+    session["user_id"] = user["id"]
+    session["username"] = user["username"]
+    return jsonify({"username": user["username"]})
+
+
+@app.route("/api/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/me")
+def me():
+    if "user_id" not in session:
+        return jsonify({"error": "Not logged in"}), 401
+    return jsonify({"username": session["username"]})
 
 init_db()
 
