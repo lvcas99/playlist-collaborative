@@ -11,7 +11,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
 CORS(app)
-app.secret_key = "mon projet pour l'oral en BTS SIO inspiré du jam de Spotify"  # Change this to a random secret key
+app.secret_key = os.environ.get("SECRET_KEY", "cle-de-dev-a-changer")
 
 DATABASE = "playlist.db"
 MUSIC_FOLDER = "musique"
