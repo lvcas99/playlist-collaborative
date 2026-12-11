@@ -64,6 +64,10 @@ def init_db():
         )
     """)
 
+    party_columns = [row["name"] for row in conn.execute("PRAGMA table_info(parties)")]
+    if "owner_id" not in party_columns:
+        conn.execute("ALTER TABLE parties ADD COLUMN owner_id INTEGER")
+
     conn.commit()
     conn.close()
 
@@ -91,11 +95,16 @@ def find_party(code):
 
 @app.route("/")
 def home():
-    return render_template("home.html")
+    if "user_id" not in session:
+        return redirect("/login")
+    return render_template("home.html", username=session["username"])
 
 
 @app.route("/parties", methods=["POST"])
 def create_party():
+    if "user_id" not in session:
+        return jsonify({"error": "Not logged in"}), 401
+
     data = request.get_json()
     if not data or "name" not in data or "date" not in data:
         return jsonify({"error": "name and date are required"}), 400
@@ -104,8 +113,8 @@ def create_party():
 
     conn = get_db()
     cursor = conn.execute(
-        "INSERT INTO parties (name, date, code) VALUES (?, ?, ?)",
-        (data["name"], data["date"], code)
+        "INSERT INTO parties (name, date, code, owner_id) VALUES (?, ?, ?, ?)",
+        (data["name"], data["date"], code, session["user_id"])
     )
     conn.commit()
     party_id = cursor.lastrowid
@@ -272,6 +281,11 @@ def serve_music(filename):
 
 @app.route("/player/<code>")
 def player(code):
+    if "user_id" not in session:
+        return redirect("/login")
+    party = find_party(code)
+    if party is None or party["owner_id"] != session["user_id"]:
+        return "Soirée introuvable ou accès refusé", 403
     return render_template("player.html", code=code)
 
 @app.route("/parties/<code>/songs/<int:song_id>/played", methods=["POST"])

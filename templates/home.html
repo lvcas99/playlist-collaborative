@@ -27,6 +27,10 @@
 <body>
 <main>
     <div class="ornement">♪ ♫ ♪</div>
+        <p style="font-size:13px; color:var(--vert-clair);">
+        Connecté : {{ username }} ·
+        <a href="#" id="btn-logout" style="color:var(--vert);">Se déconnecter</a>
+    </p>
     <h1>Créer une soirée</h1>
     <p class="sub">Les invités scannent, choisissent, votent.</p>
 
@@ -72,6 +76,11 @@
         document.getElementById("lien-invites").href = "/join/" + party.code;
         document.getElementById("lien-lecteur").href = "/player/" + party.code;
         document.getElementById("resultat").style.display = "block";
+    });
+        document.getElementById("btn-logout").addEventListener("click", async (e) => {
+        e.preventDefault();
+        await fetch("/api/logout", { method: "POST" });
+        window.location.href = "/login";
     });
 </script>
 </body>
